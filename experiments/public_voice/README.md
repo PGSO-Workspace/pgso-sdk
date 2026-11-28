@@ -171,6 +171,8 @@ separate prerequisite.
 
 ## Reproduce the integration checks
 
+CI runs `test_bridge.py` with this recipe in the `public-voice-bridge` job of `.github/workflows/ci.yml`.
+
 Run from the SDK root on Linux with Python 3.12 (`audioop` is used for PCM conversion):
 
 ```bash
