@@ -51,6 +51,45 @@ jobs:
         env:
           RUSTDOCFLAGS: "-D warnings"
 
+  public-voice-bridge:
+    name: public voice bridge (tau2 integration)
+    runs-on: ubuntu-latest
+    env:
+      # Pinned tau2-bench revision documented in experiments/public_voice/README.md.
+      TAU2_COMMIT: 2174a603f6d014ef94473ffa95957f6ce27100db
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Fetch pinned tau2-bench
+        run: |
+          git init -q "${{ runner.temp }}/tau2-bench"
+          git -C "${{ runner.temp }}/tau2-bench" remote add origin https://github.com/sierra-research/tau2-bench.git
+          git -C "${{ runner.temp }}/tau2-bench" fetch -q --depth 1 origin "$TAU2_COMMIT"
+          git -C "${{ runner.temp }}/tau2-bench" checkout -q FETCH_HEAD
+
+      - name: Install pinned Python 3.12 environment
+        run: |
+          uv venv --python 3.12 "${{ runner.temp }}/tau-venv"
+          uv pip install --python "${{ runner.temp }}/tau-venv/bin/python" -r experiments/public_voice/requirements-lock.txt
+          uv pip install --python "${{ runner.temp }}/tau-venv/bin/python" --no-deps -e "${{ runner.temp }}/tau2-bench"
+
+      - name: Build voice bridge example
+        run: cargo build --locked -p pgso-actuator-http --example voice_bridge
+
+      - name: Bridge integration checks (test_bridge.py)
+        env:
+          PGSO_BRIDGE: target/debug/examples/voice_bridge
+        run: '"${{ runner.temp }}/tau-venv/bin/python" experiments/public_voice/test_bridge.py'
+
   msrv:
     name: build (MSRV 1.83)
     runs-on: ubuntu-latest
